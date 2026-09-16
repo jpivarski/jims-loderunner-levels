@@ -1012,6 +1012,11 @@ function buildAtlas() {
        H  ladder         G  guard
        -  rope           P  player
 
+   A board needs exactly one P and at least one $.  It may carry any number
+   of Gs: the engine plays the first five the unpacker meets - bottom-to-top,
+   right-to-left, the original's own order - and drops the rest, so an
+   over-populated board loads instead of being refused.
+
    A board is written as 16 real lines because that is the only way to see it,
    which costs one relaxation of JSON (escapeControlsInStrings) and one
    flattening step (flattenBoard) - the engine below still reads one
@@ -2653,17 +2658,16 @@ function validateLevels(url) {
   LEVELS.forEach(function (s, i) {
     const where = url + " level " + (i + 1);
     if (s.length !== TW * TH) throw Error(where + " is " + s.length + " chars");
-    let p = 0, g = 0, gold = 0;
+    let p = 0, gold = 0;
     for (const ch of s) {
       if (!(ch in CHAR2TILE)) throw Error(where + ': bad char "' + ch + '"');
-      if (ch === "P") p++; else if (ch === "G") g++; else if (ch === "$") gold++;
+      if (ch === "P") p++; else if (ch === "$") gold++;
     }
     if (p !== 1) throw Error(where + " has " + p + " players");
-    if (g > 5) throw Error(where + " has " + g + " guards");
     if (gold < 1) throw Error(where + " has no gold");
   });
   console.log("levels ok: " + LEVELS.length + " levels from " + url + ", " +
-              TW + "x" + TH + ", exactly one player each, <=5 guards, " +
+              TW + "x" + TH + ", exactly one player each, " +
               "gold in every level");
 }
 

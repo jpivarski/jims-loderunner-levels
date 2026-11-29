@@ -1,0 +1,6 @@
+# Android phone build (android/): build outputs, local SDK path, and the
+# generated level bundle, which contains commercial level data.
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/src/main/assets/levels-bundle.js

@@ -1,0 +1,27 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'local.jimslevels.loderunner'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'local.jimslevels.loderunner'
+        minSdk 28
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        release {
+            // Personal sideload build: sign with the local debug key
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+        }
+    }
+    lint {
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Jim's Levels - phone edition.  A personal sideload build: the engine is
+  forked from the repository's index.html (which stays the web version), with
+  touch controls, a level browser and saved progress.  See android/README.md
+  for how to build and install it.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jim's Levels</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== game: always landscape ===================== -->
+<div id="game" class="screen">
+  <!-- The joystick works anywhere in here: on the board, or in the gap to
+       its left.  Touch down sets the stick's centre; drag to steer. -->
+  <div id="moveZone">
+    <div id="boardWrap">
+      <div id="frame">
+        <canvas id="cv"></canvas>
+        <div id="cue" class="hide"></div>
+        <div id="pauseOv" class="overlay hide">
+          <h1>PAUSED</h1>
+          <p id="pauseInfo"></p>
+          <p class="go">tap <b>&#10074;&#10074;</b> (top right) to resume</p>
+        </div>
+        <div id="doneOv" class="overlay hide">
+          <h1>COLLECTION COMPLETE!</h1>
+          <p id="doneInfo"></p>
+          <p class="go">tap here to choose another level</p>
+        </div>
+      </div>
+    </div>
+    <div id="stickBase"></div>
+    <div id="stickKnob"></div>
+  </div>
+
+  <div id="rightPanel" class="panel">
+    <div class="smallrow">
+      <button id="bRestart" class="sb" aria-label="restart level">
+        <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" class="ln"/><path d="M20 3v7h-7z"/></svg>
+        <span>RESTART</span>
+      </button>
+      <button id="bRepeat" class="sb" aria-label="repeat actions on or off"></button>
+      <button id="bSpeed" class="sb" aria-label="speed"></button>
+      <button id="bLevels" class="sb" aria-label="level selector">
+        <svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>
+        <span>LEVELS</span>
+      </button>
+      <button id="bPause" class="sb" aria-label="pause or resume"></button>
+    </div>
+    <div class="bigarea shoots">
+      <div id="shootR" class="shoot" aria-label="shoot right">
+        <svg viewBox="0 0 40 40"><rect x="22" y="26" width="16" height="12" class="brk"/><path d="M6 6l20 16M26 22v-9M26 22h-9" class="arw"/></svg>
+      </div>
+      <div id="shootL" class="shoot" aria-label="shoot left">
+        <svg viewBox="0 0 40 40"><rect x="2" y="26" width="16" height="12" class="brk"/><path d="M34 6L14 22M14 22v-9M14 22h9" class="arw"/></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== level selector: always portrait ============== -->
+<div id="collections" class="screen sel hide">
+  <header>
+    <h1>Jim's Levels <small id="grandTotal"></small></h1>
+    <button class="toGame">back to game &#9654;</button>
+  </header>
+  <div id="collList" class="list"></div>
+</div>
+
+<div id="levels" class="screen sel hide">
+  <header>
+    <button id="toColl" aria-label="all collections">&#9664;</button>
+    <h1 id="levelsTitle"></h1>
+    <button class="toGame">back to game &#9654;</button>
+  </header>
+  <div id="levelList" class="list"></div>
+</div>
+
+<script src="levels-bundle.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

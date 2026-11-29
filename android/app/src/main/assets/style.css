@@ -1,0 +1,161 @@
+/* Jim's Levels - phone edition */
+:root {
+  --ink: #dfe5ea;
+  --dim: #8c98a4;
+  --panel: #10151b;
+  --edge: #46525e;
+  --gold: #ffe860;
+  --magenta: #ff2fd2;
+  --green: #18d24c;
+  /* thin white outline, with a soft dark halo beyond it, so text reads over
+     any part of a level preview */
+  --outline: 1px 0 0 #fff, -1px 0 0 #fff, 0 1px 0 #fff, 0 -1px 0 #fff,
+             1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff,
+             0 0 6px #000, 0 0 3px #000;
+}
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #000; color: var(--ink);
+  font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.screen { position: fixed; inset: 0; box-sizing: border-box; }
+.hide { display: none !important; }
+button { font: inherit; color: inherit; }
+
+/* ---------------------------------------------------------------- game */
+#game {
+  display: flex; align-items: stretch; touch-action: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.panel {
+  flex: none; display: flex; flex-direction: column;
+  gap: 8px; padding: 8px 6px; box-sizing: border-box; min-width: 0;
+}
+.smallrow { flex: none; display: flex; gap: 6px; height: 50px; }
+.sb {
+  flex: 1 1 0; min-width: 0; padding: 2px 0; margin: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px; background: var(--panel); border: 1.5px solid var(--edge);
+  border-radius: 7px; font-size: 9px; letter-spacing: .04em; line-height: 1.1;
+  touch-action: manipulation;
+}
+.sb:active { background: #2a333d; }
+.sb svg { width: 22px; height: 22px; fill: var(--ink); }
+.sb svg .ln { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+.sb b { font-size: 11px; font-weight: 800; }
+.sb .on { color: var(--green); }
+.sb .off { color: var(--dim); }
+.sb.alert { border-color: var(--gold); color: var(--gold); }
+.sb.alert svg { fill: var(--gold); }
+
+.bigarea { flex: 1; position: relative; min-height: 0; }
+
+.shoot {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel); border: 2px solid var(--edge); border-radius: 10px;
+}
+.shoot.on { background: #2b3540; border-color: #c9d2da; }
+
+/* the joystick zone: the gap left of the board, plus the board itself */
+#moveZone { flex: 1; position: relative; display: flex; align-items: center;
+            justify-content: flex-start; min-width: 0; box-sizing: border-box; }
+#stickBase, #stickKnob { position: absolute; border-radius: 50%; display: none; z-index: 5;
+                         transform: translate(-50%, -50%); pointer-events: none; }
+#moveZone.active #stickBase, #moveZone.active #stickKnob { display: block; }
+#stickBase { width: 110px; height: 110px; border: 2px solid #ffffff80; background: #ffffff14; }
+#stickKnob { width: 52px; height: 52px; background: #ffffffa0; box-shadow: 0 0 0 2px #00000080; }
+
+.shoots { display: flex; flex-direction: column; gap: 6px; }
+.shoot { flex: 1; }
+.shoot svg { height: 60%; max-height: 64px; max-width: 70%; }
+.shoot .brk { fill: #2f6cf0; }
+.shoot .arw { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+#boardWrap { flex: none; display: flex; align-items: center; }
+/* the frame marks exactly where the playable area ends - which is what you
+   need in order to judge whether a ladder reaches the top */
+#frame { position: relative; border: 2px solid #5d6670; line-height: 0; }
+#cv { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+#cue {
+  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  max-width: 92%; padding: 4px 12px; border-radius: 12px;
+  background: #00000080; border: 1px solid #ffe86060; color: var(--gold);
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+  font-size: 13px; line-height: 1.35; text-align: center; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+}
+#cue.top { bottom: auto; top: 6px; }
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center;
+  background: rgba(0,0,0,.78); line-height: 1.4; padding: 1em;
+}
+.overlay h1 { margin: 0 0 .3em; font-size: 30px; letter-spacing: .08em;
+              color: var(--magenta); text-shadow: var(--outline); }
+.overlay p { margin: .3em 0; font-size: 15px; }
+.overlay .go { color: var(--gold); margin-top: 1.2em; animation: blink 1.2s infinite steps(1); }
+@keyframes blink { 50% { opacity: .35 } }
+
+/* ------------------------------------------------------------ selector */
+.sel {
+  overflow-y: auto; overflow-x: hidden; background: #06080b;
+  touch-action: pan-y; overscroll-behavior: contain;
+}
+.sel header {
+  position: sticky; top: 0; z-index: 3;
+  display: flex; align-items: center; gap: 10px;
+  padding: calc(env(safe-area-inset-top) + 8px) 10px 8px;
+  background: #0d1218f0; border-bottom: 1px solid #2a323b;
+}
+.sel header h1 { flex: 1; margin: 0; font-size: 20px; font-weight: 800;
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel header h1 small { font-size: 13px; font-weight: 500; color: var(--dim); }
+.sel header button {
+  flex: none; height: 40px; padding: 0 12px; border-radius: 8px;
+  background: var(--panel); border: 1.5px solid var(--edge); font-size: 14px;
+}
+.sel header .toGame { border-color: var(--gold); color: var(--gold); font-weight: 700; }
+#toColl { font-size: 18px; width: 44px; padding: 0; }
+
+.list { display: flex; flex-direction: column; gap: 12px;
+        padding: 10px 6px calc(env(safe-area-inset-bottom) + 24px); }
+.card {
+  position: relative; border: 2px solid #2c343d; border-radius: 6px;
+  overflow: hidden; background: #000; line-height: 0;
+}
+.card:active { border-color: #c9d2da; }
+.card canvas { display: block; width: 100%; aspect-ratio: 280 / 192;
+               image-rendering: pixelated; image-rendering: crisp-edges; }
+.card .txt { position: absolute; line-height: 1.15; text-shadow: var(--outline);
+             font-weight: 900; pointer-events: none; }
+
+/* collection cards */
+.card .name { top: 6px; left: 10px; right: 10px; font-size: clamp(22px, 7.4vw, 44px);
+              color: var(--magenta); }
+.card .count { left: 10px; right: 10px; bottom: 26px; font-size: clamp(15px, 4.6vw, 26px);
+               color: var(--magenta); }
+.card .bar { position: absolute; left: 10px; right: 10px; bottom: 9px; height: 10px;
+             border: 2px solid #fff; border-radius: 6px; background: #000000b0;
+             box-shadow: 0 0 4px #000; overflow: hidden; }
+.card .bar i { display: block; height: 100%; background: var(--magenta); }
+
+/* level cards */
+.card .num { left: 0; right: 0; top: 50%; transform: translateY(-62%); text-align: center;
+             font-size: clamp(64px, 26vw, 150px); color: var(--magenta); }
+.card .clr { left: 0; right: 0; top: 50%; transform: translateY(105%); text-align: center;
+             font-size: clamp(24px, 8vw, 48px); color: var(--magenta); letter-spacing: .05em; }
+.card.cleared canvas { filter: grayscale(1) brightness(.42); }
+.card.current { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.card .tag { right: 8px; top: 6px; font-size: 15px; color: var(--gold);
+             text-shadow: 0 0 4px #000, 0 0 2px #000; }
+
+/* ?spritesheet debug page */
+#sheet { padding: 20px; line-height: 1.4; }
+#sheet h3 { color: #38d0e0; font-weight: normal; margin: 1.2em 0 .4em; }
+#sheet .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+#sheet figure { margin: 0; text-align: center; color: #8c98a4; font-size: 11px; }
+#sheet pre { color: #ffe860; font-size: 14px; }

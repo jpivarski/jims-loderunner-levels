@@ -90,8 +90,8 @@ const A_STOP=0, A_LEFT=1, A_RIGHT=2, A_UP=3, A_DOWN=4, A_FALL=5,
    and texture, which is what makes them tell apart at a glance on a phone:
      brick  - blue, symmetric running bond: every brick 8 px long, every
               joint 2 px, so a wall's two ends stagger alike
-     trap   - the same blue, but with no vertical joints: a careful look
-              shows it, a casual one does not
+     trap   - the brick exactly, drawn a shade darker (80%); a revealed
+              trap is darker still (50%), so a careful look shows it
      steel  - a light grey slab with a bevel and no mortar at all
      ladder - white rails and rungs; rope - one thin pale line
      gold   - a yellow chest
@@ -114,18 +114,6 @@ brick: ["caaaaaaaac",
         "aaaaccaaaa",
         "cccccccccc"],
 
-trap: ["aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "cccccccccc",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "aaaaaaaaaa",
-       "cccccccccc"],
 
 steel: ["dddddddddf",
         "deeeeeeeef",
@@ -443,6 +431,7 @@ const MASKS = [
   "XXXXXXXXXX"]
 ];
 
+const TRAP_SHADE = 0.8, TRAP_OPEN_SHADE = 0.5;   /* brick drawn at this alpha on black */
 const PAL_TERRAIN = {
   a:"#2f6cf0", c:"#0a1838",                       // brick / trap: blue, dark mortar
   d:"#f2f4f7", e:"#a9b2bf", f:"#4c5562",          // steel: light grey slab, bevelled
@@ -513,7 +502,7 @@ function maskedBrick(mask) {
   });
 }
 
-const TERRAIN_KEYS = ["brick", "trap", "steel", "ladder", "rope", "gold"];
+const TERRAIN_KEYS = ["brick", "steel", "ladder", "rope", "gold"];
 const POSE_KEYS = ["run1", "run2", "run3", "stand", "climb", "fall",
                    "hang1", "hang2", "hang3", "shoot",
                    "shake1", "shake2", "shake3", "born1", "born2"];
@@ -525,9 +514,11 @@ function buildAtlas() {
     validateGrid(k, ART[k], PAL_TERRAIN);
     SP[k] = gridToCanvas(ART[k], PAL_TERRAIN);
   });
-  /* a revealed trap is the trap at half alpha; a not-yet-revealed hidden
-     ladder is never drawn at all */
-  SP.trapOpen = gridToCanvas(ART.trap, PAL_TERRAIN, 0.5);
+  /* A trap is the brick a shade darker - between a real brick and a
+     revealed trap, nearer the brick - and a revealed one darker still.  A
+     not-yet-revealed hidden ladder is never drawn at all. */
+  SP.trap = gridToCanvas(ART.brick, PAL_TERRAIN, TRAP_SHADE);
+  SP.trapOpen = gridToCanvas(ART.brick, PAL_TERRAIN, TRAP_OPEN_SHADE);
 
   MASKS.forEach(function (mask, i) {
     mask.forEach(function (row, y) {
@@ -750,6 +741,11 @@ function moveRunner() {
 
   if (pendingShoot) { const d = pendingShoot; pendingShoot = 0; tryShoot(d); return; }
 
+  if (keyAction === A_UP || keyAction === A_DOWN) {
+    const steer = ladderSteer(keyAction);
+    if (steer) { runnerStep(steer, false); return; }
+  }
+
   if (keyAction === A_LEFT || keyAction === A_RIGHT ||
       keyAction === A_UP || keyAction === A_DOWN) {
     runnerStep(keyAction, false);
@@ -758,6 +754,31 @@ function moveRunner() {
     runner.anim = (map[p.x][p.y].base === ROPE && p.yOffset === 0) ? "hang" : "stand";
     afterRunnerStep();
   }
+}
+
+/* Forgiving ladder grab - a departure from the original, which only climbs
+   from the runner's own column.  Here, if the runner overlaps a ladder at
+   all, up or down takes it: when its own column has no ladder for that
+   direction but the column it is leaning into does, it first walks the
+   (at most two) steps across, and the ordinary climb takes over from there,
+   centring it on the ladder as it goes.  The runner's own tile is always the
+   one it overlaps more (its offset never exceeds 16 of a tile's 40 units),
+   so "the ladder overlapped more" is simply: own column first.  Everything
+   goes through runnerStep, so occupancy, walls and gold behave as ever. */
+function ladderFor(action, col) {
+  const p = runner.pos, y = p.y;
+  if (map[col][y].base === LADDER) return true;
+  if (y >= TH - 1) return false;
+  if (action === A_UP) return map[col][y + 1].base === LADDER && p.yOffset > 0;
+  return map[col][y + 1].act === LADDER;
+}
+
+function ladderSteer(action) {
+  const p = runner.pos;
+  if (p.xOffset === 0 || ladderFor(action, p.x)) return null;
+  const nx = p.x + (p.xOffset > 0 ? 1 : -1);
+  if (nx < 0 || nx >= TW || !ladderFor(action, nx)) return null;
+  return p.xOffset > 0 ? A_RIGHT : A_LEFT;
 }
 
 function runnerStep(action, blocked) {
@@ -2088,7 +2109,7 @@ function spriteSheet() {
     });
     box.appendChild(row);
   }
-  group("terrain", TERRAIN_KEYS.concat(["trapOpen"]));
+  group("terrain", TERRAIN_KEYS.concat(["trap", "trapOpen"]));
   group("blast / refill masks", ["brickMask0", "brickMask1", "brickMask2"]);
   group("runner, right-facing", POSE_KEYS.map(function (k) { return "r_" + k; }).concat(["r_shootDim"]));
   group("runner, left-facing",  POSE_KEYS.map(function (k) { return "r_" + k + "_L"; }));

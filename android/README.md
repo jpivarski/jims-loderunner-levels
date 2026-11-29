@@ -8,12 +8,20 @@ carries its own fork of the engine in `app/src/main/assets/`:
 |---|---|
 | `index.html`, `style.css` | the three screens: game (always landscape), collections and levels (always portrait) |
 | `engine.js` | physics, guard AI, sound — forked from `../index.html` — plus new 10×11 Apple ][-style art |
-| `ui.js` | touch controls (d-pad or joystick), level browser, saved progress, orientation |
+| `ui.js` | touch controls, level browser, saved progress, orientation |
 | `levels-bundle.js` | **generated** by `tools/bundle_levels.py`; gitignored, because it holds commercial level data |
 
 The Android side is one plain `Activity` (`MainActivity.java`) hosting a
 WebView, with a tiny JavaScript bridge (`window.LR`) for forcing orientation
 and for storing progress in SharedPreferences.
+
+## Controls
+
+- **Move:** a floating joystick — touch down anywhere on the board or in the
+  gap to its left, and drag. Lifting stops the runner (unless Repeat is on).
+  Up/down grabs a ladder the runner overlaps at all, even off-centre.
+- **Right panel, top row:** restart · repeat on/off · speed · levels · pause.
+- **Right panel, below:** shoot right (top) and shoot left (bottom).
 
 ## Build and install
 

@@ -17,7 +17,7 @@ COLL.forEach(function (c) { BY_ID[c.id] = c; });
    Only what Jim asked to keep: which levels are cleared, the level being
    played (the app boots straight back into it), and the three settings. */
 let S = { v: 1, cleared: {}, current: null,
-          settings: { speed: 1, repeat: false, control: "dpad" } };
+          settings: { speed: 1, repeat: false } };
 
 function loadState() {
   let text = null;
@@ -137,7 +137,7 @@ HOOKS.stateChanged = function () {
   const cue = el("cue");
   if (state === "ready" && game) {
     cue.textContent = collName(game.cid) + " · level " + (level + 1) +
-                      "  —  move or shoot to start";
+                      "  —  drag on the board to move, or shoot";
     /* in whichever half of the board the runner is not, so it never hides
        the runner or the ground around it */
     cue.classList.toggle("top", !!runner && runner.pos.y >= TH / 2);
@@ -184,15 +184,6 @@ function renderRepeat() {
                             (on ? "ON" : "OFF") + "</b>";
 }
 
-function renderControl() {
-  const stick = S.settings.control === "stick";
-  el("bControl").innerHTML = stick
-    ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#dfe5ea" stroke-width="2"/><circle cx="12" cy="12" r="4"/></svg><span>STICK</span>'
-    : '<svg viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg><span>D-PAD</span>';
-  el("dpad").classList.toggle("hide", stick);
-  el("stick").classList.toggle("hide", !stick);
-}
-
 function renderPause() {
   const paused = state === "pause";
   el("bPause").classList.toggle("alert", paused);
@@ -208,15 +199,11 @@ function setRepeat(on) {
   renderRepeat();
 }
 
-function setControl(mode) {
-  S.settings.control = mode;
-  releasePad();
-  saveState();
-  renderControl();
-}
-
-/* ------------------------------------------------------------- layout */
-const PANEL_MIN = 150;      /* CSS px; a thumb needs this much */
+/* ------------------------------------------------------------- layout
+   [ gap | board | right panel ].  The board is as tall as the screen allows;
+   whatever width is left over goes a quarter to the gap on its left (which,
+   like the board, is joystick territory) and three quarters to the panel. */
+const PANEL_MIN = 230;      /* CSS px: five small buttons and two big ones */
 const FRAME_BORDER = 4;     /* #frame border, both sides */
 
 function layoutGame() {
@@ -224,46 +211,32 @@ function layoutGame() {
   const g = el("game"), cs = getComputedStyle(g);
   const W = g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const H = g.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const minPanel = Math.max(PANEL_MIN, W * 0.17);
-  let bw = Math.min(W - 2 * minPanel - FRAME_BORDER, (H - FRAME_BORDER - 8) * (TW * AW) / (TH * AH));
+  let bw = Math.min(W - PANEL_MIN - FRAME_BORDER, (H - FRAME_BORDER - 8) * (TW * AW) / (TH * AH));
   bw = Math.max(120, Math.floor(bw));
   const bh = Math.floor(bw * (TH * AH) / (TW * AW));
-  const panel = Math.max(0, Math.floor((W - bw - FRAME_BORDER) / 2));
-  el("leftPanel").style.width = panel + "px";
+  const spare = Math.max(0, W - bw - FRAME_BORDER);
+  const panel = Math.min(spare, Math.max(PANEL_MIN, Math.round(spare * 0.75)));
+  el("moveZone").style.paddingLeft = (spare - panel) + "px";
   el("rightPanel").style.width = panel + "px";
   sizeBoard(bw, bh);
 }
 
 /* ------------------------------------------------------------- touch: movement
-   The whole pad area takes the touch, and the touch POSITION picks the
-   direction, so a thumb can slide from one direction to another without
-   lifting.  One pointer steers at a time (the newest); shooting with the
-   other thumb is independent. */
+   A floating joystick over the gap and the board: touching down anywhere
+   there sets the stick's centre, and dragging past a small dead zone picks
+   the direction.  One finger steers at a time (the newest); shooting with
+   the other thumb is independent. */
 let padPointer = null;
 let padSuppressed = null;   /* a press that only stopped a latched run */
 let stickOrigin = null, stickDir = null;
 
-function padZone(e) {
-  const r = el("pad").getBoundingClientRect();
-  const fy = (e.clientY - r.top) / r.height;
-  if (fy < 0.22) return "up";
-  if (fy > 0.78) return "down";
-  return (e.clientX - r.left) < r.width / 2 ? "left" : "right";
-}
-
-function showZone(d) {
-  el("dpad").querySelectorAll(".z").forEach(function (z) {
-    z.classList.toggle("on", !!d && z.classList.contains(d));
-  });
-}
-
-/* A finger arrives on direction d (a new press) */
+/* A direction newly chosen (from the dead zone) */
 function dirPressed(d) {
   if (pressDir(d)) { padSuppressed = null; setTouchDir(d); }
   else { padSuppressed = d; setTouchDir(null); }
 }
 
-/* The finger slid to direction d (d may be null in the stick's dead zone) */
+/* The stick moved to direction d (null in the dead zone) */
 function dirSlid(d) {
   if (padSuppressed !== null) {
     if (d === padSuppressed) return;
@@ -278,8 +251,7 @@ function releasePad() {
   padPointer = null;
   padSuppressed = null;
   stickOrigin = null; stickDir = null;
-  el("stick").classList.remove("active");
-  showZone(null);
+  el("moveZone").classList.remove("active");
   setTouchDir(null);
 }
 
@@ -298,46 +270,35 @@ function stickDirection(dx, dy, cur) {
 }
 
 function placeStick(x, y, kx, ky) {
-  const r = el("stick").getBoundingClientRect();
+  const r = el("moveZone").getBoundingClientRect();
   const b = el("stickBase").style, k = el("stickKnob").style;
   b.left = (x - r.left) + "px"; b.top = (y - r.top) + "px";
   k.left = (kx - r.left) + "px"; k.top = (ky - r.top) + "px";
 }
 
 function onPadDown(e) {
+  /* the collection-complete overlay is tapped, not steered on */
+  if (!el("doneOv").classList.contains("hide")) return;
   e.preventDefault();
   audio();
-  try { el("pad").setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+  try { el("moveZone").setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
   padPointer = e.pointerId;
   padSuppressed = null;
-  if (S.settings.control === "stick") {
-    stickOrigin = { x: e.clientX, y: e.clientY };
-    stickDir = null;
-    el("stick").classList.add("active");
-    placeStick(e.clientX, e.clientY, e.clientX, e.clientY);
-    setTouchDir(null);
-  } else {
-    const d = padZone(e);
-    showZone(d);
-    dirPressed(d);
-  }
+  stickOrigin = { x: e.clientX, y: e.clientY };
+  stickDir = null;
+  el("moveZone").classList.add("active");
+  placeStick(e.clientX, e.clientY, e.clientX, e.clientY);
+  setTouchDir(null);
 }
 
 function onPadMove(e) {
-  if (e.pointerId !== padPointer) return;
+  if (e.pointerId !== padPointer || !stickOrigin) return;
   e.preventDefault();
-  if (S.settings.control === "stick") {
-    if (!stickOrigin) return;
-    const dx = e.clientX - stickOrigin.x, dy = e.clientY - stickOrigin.y;
-    const r = Math.hypot(dx, dy), f = r > STICK_R ? STICK_R / r : 1;
-    placeStick(stickOrigin.x, stickOrigin.y, stickOrigin.x + dx * f, stickOrigin.y + dy * f);
-    const d = stickDirection(dx, dy, stickDir);
-    if (d !== stickDir) { stickDir = d; dirSlid(d); }
-  } else {
-    const d = padZone(e);
-    showZone(d);
-    dirSlid(d);
-  }
+  const dx = e.clientX - stickOrigin.x, dy = e.clientY - stickOrigin.y;
+  const r = Math.hypot(dx, dy), f = r > STICK_R ? STICK_R / r : 1;
+  placeStick(stickOrigin.x, stickOrigin.y, stickOrigin.x + dx * f, stickOrigin.y + dy * f);
+  const d = stickDirection(dx, dy, stickDir);
+  if (d !== stickDir) { stickDir = d; dirSlid(d); }
 }
 
 function onPadUp(e) {
@@ -487,10 +448,10 @@ function boot() {
 
   setSpeed(S.settings.speed);
   setLatched(S.settings.repeat);
-  renderSpeed(); renderRepeat(); renderControl(); renderPause();
+  renderSpeed(); renderRepeat(); renderPause();
   buildCollections();
 
-  const pad = el("pad");
+  const pad = el("moveZone");
   pad.addEventListener("pointerdown", onPadDown);
   pad.addEventListener("pointermove", onPadMove);
   pad.addEventListener("pointerup", onPadUp);
@@ -503,9 +464,6 @@ function boot() {
   });
   /* the small buttons act on click (a completed tap), so brushing one with
      a thumb on the way to a big control does nothing */
-  el("bControl").addEventListener("click", function () {
-    setControl(S.settings.control === "stick" ? "dpad" : "stick");
-  });
   el("bRepeat").addEventListener("click", function () { setRepeat(!S.settings.repeat); });
   el("bRestart").addEventListener("click", function () { if (game) startLevel(level); });
   el("bLevels").addEventListener("click", openSelector);
